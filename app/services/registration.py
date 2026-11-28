@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.security import hash_password
 from app.models import Business, User
 from app.schemas.auth import BusinessRegistration
+from app.services.analytics import track_event
 
 
 class EmailAlreadyRegistered(Exception):
@@ -30,6 +31,7 @@ def register_business(db: Session, data: BusinessRegistration) -> tuple[Business
         )
         db.add(owner)
         db.flush()
+        track_event(db, business.business_id, owner.user_id, "business_registered")
         db.commit()
     except IntegrityError:
         db.rollback()

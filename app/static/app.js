@@ -121,7 +121,7 @@ function renderPage() {
   const salesRows = state.sales.map(s => `<tr><td><strong>${reference("INV", s.invoice_id)}</strong><small>${esc((s.created_at || "").slice(0,10))}</small></td><td>${esc(s.customer_name)}</td><td>${money(s.total)}</td><td>${money(s.due)}</td><td><a href="/sales/${s.invoice_id}/print" target="_blank" rel="noopener">View invoice</a>${Number(s.due) > 0 ? ` &nbsp; <button class="text-button" data-action="payment" data-id="${s.invoice_id}">Add payment</button>` : ""}</td></tr>`);
   let html = "";
   if (state.page === "dashboard") {
-    pageHeader("YOUR WORKSPACE", `Good to see you, ${state.user.name.split(" ")[0]}`, "Here’s a little clarity for your day.");
+    pageHeader("YOUR WORKSPACE", `Good to see you, ${state.user.name.split(" ")[0]}`, "Here’s a little clarity for your day.", owner ? button("Activation analytics", "analytics") : "");
     const due = state.customers.reduce((sum, c) => sum + dashboardCents(c.due), 0n);
     const range = state.dashboardRange; const periodSales = dashboardSales(state.sales, range);
     const sold = periodSales.reduce((sum, sale) => sum + dashboardCents(sale.total), 0n);
@@ -158,6 +158,14 @@ function renderPage() {
 
 function productOptions(selected = "", placeholder = "Select a product") { return `<option value="">${esc(placeholder)}</option>` + state.products.map(p => `<option value="${p.product_id}" ${String(p.product_id) === String(selected) ? "selected" : ""}>${esc(p.name)} · ${esc(p.sku)} (${p.stock_quantity} available)</option>`).join(""); }
 function customerOptions() { return `<option value="">Select a customer</option>` + state.customers.map(c => `<option value="${c.customer_id}">${esc(c.name)}</option>`).join(""); }
+function showAnalyticsReport(report) {
+  const funnel = report.funnel; const base = funnel.registered;
+  const stages = [["Businesses registered", base], ["Added a product", funnel.product_added], ["Completed a first sale", funnel.first_sale]];
+  const labels = {business_registered:"Businesses registered", product_created:"Products created", customer_created:"Customers created", purchase_recorded:"Purchases recorded", sale_completed:"Sales completed", payment_recorded:"Due payments recorded", memo_draft_ready:"Memo drafts ready"};
+  const bars = stages.map(([name, count]) => { const percent = base ? Math.round(count * 100 / base) : 0; return `<div class="analytics-stage"><div><strong>${esc(name)}</strong><span>${count} ${base ? `(${percent}%)` : ""}</span></div><div class="analytics-track"><div style="width:${percent}%"></div></div></div>`; }).join("");
+  const rows = Object.entries(labels).map(([key, label]) => `<tr><td>${esc(label)}</td><td>${Number(report.events[key]) || 0}</td></tr>`);
+  openModal("Activation analytics", `<p class="info">${esc(report.definition)}</p><h3>72-hour activation funnel</h3>${bars}<p class="muted analytics-note">Only registrations old enough to have completed 72 hours are included. Test businesses are excluded.</p><h3>Recorded events</h3>${table(["Event", "Count"], rows, "No events recorded yet.")}<p class="muted analytics-note">Event counts include recent activity and may not match the mature funnel cohort. Historical activity before tracking was installed is not included.</p><div class="modal-actions"><button type="button" class="btn" data-action="close">Close</button></div>`, "PLATFORM ANALYTICS");
+}
 function matchMemoProduct(name) {
   const normalize = value => String(value ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
   const memoName = normalize(name);
@@ -286,6 +294,10 @@ async function submitForm(form) {
     if (values.from && values.to && values.from > values.to) throw new Error("The start date must be on or before the end date.");
     state.dashboardRange = {from:values.from || "", to:values.to || ""}; renderPage(); return;
   }
+  if (id === "analytics-form") {
+    const report = await api("/analytics/funnel", {headers:{"X-Analytics-Token":values.token}});
+    showAnalyticsReport(report); return;
+  }
   if (id === "login-form") { const user = await api("/auth/login", {method:"POST", json:values}); form.reset(); await startWorkspace(user); return; }
   if (id === "register-form") { await api("/auth/register", {method:"POST", json:values}); $("#login-form [name=email]").value = values.email; $("#login-form [name=business_name]").value = values.business_name; form.reset(); showAuth("login"); notify("Business created. Sign in to continue."); return; }
   if (id === "product-form") {
@@ -337,6 +349,7 @@ document.addEventListener("click", async event => {
   try {
     const id = Number(target.dataset.id);
     if (action === "close") closeModal();
+    else if (action === "analytics") openModal("Activation analytics", `<p class="muted">Enter the platform analytics token to view aggregate product adoption.</p><form id="analytics-form" class="form-stack"><label>Platform analytics token<input name="token" type="password" autocomplete="off" required></label>${actions("View analytics")}</form>`, "PLATFORM ANALYTICS");
     else if (action === "dashboard-all-time") { state.dashboardRange = {from:"", to:""}; renderPage(); }
     else if (action === "refresh") await navigate(state.page);
     else if (action === "new-product") productForm();

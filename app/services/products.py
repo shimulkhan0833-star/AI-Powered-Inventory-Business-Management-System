@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Product, StockMovement, User
 from app.schemas.product import AdjustmentCreate, ProductCreate, ProductUpdate
+from app.services.analytics import track_event
 
 MAX_STOCK = 2_147_483_647
 
@@ -57,6 +58,7 @@ def create_product(db: Session, owner: User, data: ProductCreate) -> Product:
             db.add(StockMovement(business_id=owner.business_id, product_id=product.product_id,
                                  user_id=owner.user_id, quantity_change=data.opening_stock,
                                  movement_type="opening", reason="Opening stock"))
+        track_event(db, owner.business_id, owner.user_id, "product_created")
         commit_or_duplicate(db, owner.business_id, sku)
     except IntegrityError:
         # An SKU conflict can also be raised by flush before commit.

@@ -11,7 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.database import get_engine
-from app.models import Business, Customer, CustomerPayment, Payment, Product, SalesInvoice, SalesInvoiceItem, StockMovement, User
+from app.models import AnalyticsEvent, Business, Customer, CustomerPayment, Payment, Product, SalesInvoice, SalesInvoiceItem, StockMovement, User
 from app.schemas.sale import SaleCreate
 from app.services.sales import InsufficientStock, InvalidAmount, create_sale, record_customer_payment, record_payment
 
@@ -119,7 +119,7 @@ class MySQLSalesConcurrencyTests(unittest.TestCase):
                         Business.business_id == business_id, Business.name == f"Concurrency test {marker}"
                     ))
                     if fixture is not None:
-                        for model in (StockMovement, Payment, CustomerPayment, SalesInvoiceItem, SalesInvoice, Product, Customer, User):
+                        for model in (AnalyticsEvent, StockMovement, Payment, CustomerPayment, SalesInvoiceItem, SalesInvoice, Product, Customer, User):
                             db.execute(delete(model).where(model.business_id == business_id))
                         db.execute(delete(Business).where(Business.business_id == business_id, Business.name == f"Concurrency test {marker}"))
                         db.commit()

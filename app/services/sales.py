@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.models import Business, Customer, CustomerPayment, Payment, Product, SalesInvoice, SalesInvoiceItem, StockMovement, User
 from app.schemas.sale import CustomerPaymentResponse, CustomerResponse, PaymentResponse, SaleCreate, SaleItemResponse, SaleResponse
 from app.services.sessions import utc_now
+from app.services.analytics import track_event
 
 
 class NotFound(Exception):
@@ -108,6 +109,7 @@ def create_sale(db: Session, user: User, data: SaleCreate, key: str) -> tuple[Sa
         if data.initial_payment > 0:
             db.add(Payment(business_id=business_id, invoice_id=invoice.invoice_id, user_id=user_id,
                            amount=data.initial_payment, created_at=utc_now()))
+        track_event(db, business_id, user_id, "sale_completed")
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -141,6 +143,7 @@ def record_payment(db: Session, user: User, invoice_id: int, amount: Decimal, ke
                           amount=amount, idempotency_key=key, created_at=utc_now())
         db.add(payment)
         invoice.paid_amount += amount
+        track_event(db, business_id, user_id, "payment_recorded")
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -203,6 +206,7 @@ def record_customer_payment(db: Session, user: User, customer_id: int, amount: D
             db.add(Payment(business_id=business_id, invoice_id=invoice.invoice_id, user_id=user_id,
                            customer_payment_id=batch.customer_payment_id, amount=allocated, created_at=utc_now()))
             remaining -= allocated
+        track_event(db, business_id, user_id, "payment_recorded")
         db.commit()
     except IntegrityError:
         db.rollback()

@@ -94,6 +94,45 @@ is currently no password-change or password-reset feature.
 
 ## Overview figures
 
+### Activation analytics
+
+The owner overview includes an activation analytics panel. Set a private,
+random `ANALYTICS_ADMIN_TOKEN` of at least 32 characters in the server's
+environment and restart the application. An owner must enter this token to
+view the aggregate report. Keep it outside the repository and use HTTPS in
+deployment; anyone with an owner account and the token can see aggregate data
+across businesses.
+
+The funnel counts non-demo businesses registered at least 72 hours ago that
+added a product and completed their first sale, in that order, within 72 hours
+of registration. Event totals cover registrations, product and customer
+creation, purchases, sales, subsequent payments and successful memo drafts.
+Events start being recorded after this feature is deployed; earlier activity is
+not backfilled. A new deployment has no mature cohort for the first 72 hours.
+Demo businesses are excluded from both funnel and event totals.
+
+### Create a demo business
+
+After applying migrations, set the following environment variables in the
+PowerShell session, replacing the placeholders with two distinct unused email
+addresses and strong passwords. Never commit or publish real passwords.
+
+```powershell
+$env:ALLOW_DEMO_SEED = '1'
+$env:DEMO_OWNER_EMAIL = 'owner@example.com'
+$env:DEMO_OWNER_PASSWORD = '<choose-a-strong-password>'
+$env:DEMO_SALESPERSON_EMAIL = 'sales@example.com'
+$env:DEMO_SALESPERSON_PASSWORD = '<choose-another-strong-password>'
+python -m scripts.seed_demo
+```
+
+This creates a separate `Oleyn Demo Shop` with both roles, products, stock,
+a customer and an example sale with a due balance. Both roles log in using that
+business name. Existing accounts are not overwritten; reuse of a demo email or
+demo business name is rejected. Set `DEMO_BUSINESS_NAME` to choose a different
+name. Share demo login details with the evaluator through the agreed private
+submission channel.
+
 The overview's optional date range filters sales and estimated gross profit by
 sale date in the device's time zone. The end date is inclusive. Stock purchase
 value, stock market value, and outstanding customer due are current balances.

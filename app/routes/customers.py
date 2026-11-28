@@ -9,6 +9,7 @@ from app.database import get_db
 from app.models import Customer, SalesInvoice, User
 from app.schemas.sale import CustomerCreate, CustomerHistoryResponse, CustomerPaymentResponse, CustomerResponse, PaymentCreate
 from app.services.sales import IdempotencyConflict, InvalidAmount, NotFound, customer_response, invoice_response, record_customer_payment
+from app.services.analytics import track_event
 
 router = APIRouter(prefix="/customers", tags=["Customers and dues"])
 
@@ -17,6 +18,7 @@ router = APIRouter(prefix="/customers", tags=["Customers and dues"])
 def add_customer(data: CustomerCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     customer = Customer(business_id=user.business_id, name=data.name, phone=data.phone)
     db.add(customer)
+    track_event(db, user.business_id, user.user_id, "customer_created")
     db.commit()
     db.refresh(customer)
     return customer_response(db, customer)

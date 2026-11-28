@@ -10,6 +10,7 @@ from app.routes.products import router as products_router
 from app.routes.purchases import router as purchases_router
 from app.routes.customers import router as customers_router
 from app.routes.sales import router as sales_router
+from app.routes.analytics import router as analytics_router
 
 app = FastAPI(title="Oleyn Stock")
 static_dir = Path(__file__).resolve().parent / "static"
@@ -28,3 +29,4 @@ app.include_router(products_router)
 app.include_router(purchases_router)
 app.include_router(customers_router)
 app.include_router(sales_router)
+app.include_router(analytics_router)

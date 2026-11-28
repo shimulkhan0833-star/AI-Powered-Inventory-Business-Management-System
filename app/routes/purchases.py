@@ -10,6 +10,7 @@ from app.database import get_db
 from app.models import Purchase, User
 from app.schemas.purchase import MemoDraft, PurchaseCreate, PurchaseResponse
 from app.services.memo import MemoUnavailable, extract_memo
+from app.services.analytics import track_event
 from app.services.purchases import (IdempotencyConflict, PurchaseProductNotFound,
                                     PurchaseStockOverflow, create_purchase, purchase_response)
 
@@ -18,7 +19,7 @@ MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 
 @router.post("/memo-draft", response_model=MemoDraft)
-async def memo_draft(file: UploadFile = File(...), owner: User = Depends(require_owner)):
+async def memo_draft(file: UploadFile = File(...), owner: User = Depends(require_owner), db: Session = Depends(get_db)):
     try:
         image = await file.read(MAX_IMAGE_BYTES + 1)
     finally:
@@ -32,7 +33,10 @@ async def memo_draft(file: UploadFile = File(...), owner: User = Depends(require
     else:
         raise HTTPException(status_code=400, detail="Upload a PNG or JPEG image")
     try:
-        return await run_in_threadpool(extract_memo, image, content_type)
+        draft = await run_in_threadpool(extract_memo, image, content_type)
+        track_event(db, owner.business_id, owner.user_id, "memo_draft_ready")
+        db.commit()
+        return draft
     except MemoUnavailable:
         raise HTTPException(status_code=503, detail="AI extraction unavailable. Enter the purchase manually.") from None
 

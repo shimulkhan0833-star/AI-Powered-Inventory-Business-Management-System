@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.models import Product, Purchase, PurchaseItem, StockMovement, User
 from app.schemas.purchase import PurchaseCreate, PurchaseItemResponse, PurchaseResponse
 from app.services.products import MAX_STOCK
+from app.services.analytics import track_event
 
 
 class PurchaseProductNotFound(Exception):
@@ -71,6 +72,7 @@ def create_purchase(db: Session, owner: User, data: PurchaseCreate, key: str) ->
             db.add(StockMovement(business_id=business_id, product_id=product.product_id, user_id=user_id,
                                  purchase_id=purchase.purchase_id, quantity_change=line.quantity,
                                  movement_type="purchase", reason=f"Purchase #{purchase.purchase_id}"))
+        track_event(db, business_id, user_id, "purchase_recorded")
         db.commit()
     except IntegrityError:
         db.rollback()

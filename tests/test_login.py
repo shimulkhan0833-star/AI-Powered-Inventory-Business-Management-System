@@ -67,6 +67,7 @@ class LoginTests(unittest.TestCase):
         self.login()
         token = self.client.cookies.get("oleyn_session")
         self.assertEqual(self.client.post("/auth/logout").status_code, 204)
+        self.client.cookies.clear()
         self.client.cookies.set("oleyn_session", token)
         self.assertEqual(self.client.get("/auth/me").status_code, 401)
 
@@ -89,6 +90,7 @@ class LoginTests(unittest.TestCase):
         self.login()
         old_token = self.client.cookies.get("oleyn_session")
         self.login("salesperson")
+        self.client.cookies.clear()
         self.client.cookies.set("oleyn_session", old_token)
         self.assertEqual(self.client.get("/auth/me").status_code, 401)
 
